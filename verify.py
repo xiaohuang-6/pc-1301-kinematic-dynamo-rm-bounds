@@ -574,7 +574,8 @@ def main():
 
     # 8. Privacy and hygiene scan across ALL package files (excluding check_output.txt being written now)
     scanned = 0
-    for root, _, files in os.walk(HERE):
+    for root, dirs, files in os.walk(HERE):
+        dirs[:] = [d for d in sorted(dirs) if d not in (".git", "__pycache__")]
         for fn in sorted(files):
             if fn == "check_output.txt" or fn.endswith(".pyc"):
                 continue
