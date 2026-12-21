@@ -1,0 +1,26 @@
+# PC-001301 Research and Audit Log
+
+- Located problem card `PC-001301` (no. 1301, `open_problem`, `plasma`, `reconnection-and-mhd`, `partially_resolved`) and all 16 completed HPC shards (`results_0.json`–`results_15.json`, plus `smoke.json`, `smoke.log`, `solve.cpp`).
+- Overlap check:
+  - `commons_contributions.json`: `354` problems, `1,575` solutions, `4` revisions, `1` review, `14` activity; `0` hits for `PC-1301` / `PC-001301` (two unrelated matches for bare `1301` are arXiv IDs `1301.1625` and `1301.2969`).
+  - Live GitHub `OpenRSI-Foundation/physics-commons` (`state=all`): `4,678` total issues+PRs (`4,676` issues, `2` PRs; `2,409` open, `2,269` closed); `0` hits for `PC-1301` / `PC-001301`.
+- Primary-source verification:
+  - Unpacked and inspected `arXiv:1209.1559` (`OptDynamo.tex`).
+  - Confirmed `hal-04466160` (Chen et al. 2018 JFM) and inspected `PMC7016542` (Luo et al. 2020 RSPA) Sections 2–4 directly, verifying the exact RMS-vorticity normalization, the Aubin–Talenti constant, Proctor's bound $\sqrt{3/8}$, Eq. (4.11) bound $\frac{3^{5/4}\pi}{4} \approx 3.1009$, and the pseudo-vacuum/perfectly conducting optima $62.06$ / $57.07$.
+  - Verified Holdenried-Chernoff et al. (2019 RSPA) metadata and abstract.
+- Forensic audit of `solve.cpp` and all 16 shards:
+  - Verified `FlowBasis` derivatives, divergence-free property, and $W = 1$ normalization across all 128 saved flow vectors (max $|W - 1| = 3.585 \times 10^{-10}$).
+  - Verified exact discrete $\nabla_h \cdot (\nabla_h \times \mathbf{E}) \equiv 0$ on the staggered Yee grid.
+  - Checked `Br[0, j] = 0` against the analytic $m = 1$ conducting-box $\mathrm{TE}_1$ eigenvalue ($-2.602892$ vs $-2.603271$, $0.015\%$ error); confirmed it is decoupled by `rf[0] = 0` rather than suppressing the equatorial dipole.
+  - Diagnosed the root cause of all 64 corrupted `m = 2` results and all 16 corrupted `convergence` tables: `estimate_rho_diff()` floors `rc[0]^2` at `0.04` and `growth_rate()` caps `s <= 80`. Reproducing $\Delta t^{-1}\ln|R_s(-\lambda_{\max}\Delta t)|$ matches archived `growth_rate_at_crit` across all 16 `m = 2` unrestricted shards to max relative error $9.483 \times 10^{-7}$.
+  - Diagnosed penalty values at $\Gamma = 0.50$, conducting outer-wall BC mismatch (`E_tan = 0`), non-aligned interface sawtooth, IEEE-754 boundary-classification fragility at $\Gamma = 0.75$ (`zc[4] = -0.37500000000000006`, `zc[19] = +0.3750000000000001`, shifting `Rm_c` by $0.64\%$ under `iface_tol=1e-12` vs exact `0.0`), and $n_z = 4$ global-Chebyshev inability to localize axially.
+- Proved results:
+  - Theorem 1 & Corollary 1a: universal traceless-strain lower bound; unit sphere $\mathrm{Rm}_\omega \ge \frac{3^{7/4}\pi}{4} > 5.370961967951$ ($\sqrt{3}\times$ sharper than Luo et al. 2020).
+  - Lemma 3 & Corollary 1b: certified infinite-cylinder free-decay eigenvalue $a^2\mu_1(\mathbb{R}\times D_a) \in [5.60550390, 5.6055040]$ (helical $m = 1$, $a k \approx 0.45254$, strictly below $j_{0,1}^2 \approx 5.78318596$) via exact analytic exclusion of $k=0$, $m=0$, $\kappa=0$, imaginary $\kappa$, and all $m \ge 2$, plus 89-box centered-form `flint`/`arb` certification for $m = 1$; finite cylinders $\mathrm{Rm}_\omega > 5.383939535039\,\Gamma^{-1/2}$ for all $\Gamma > 0$.
+  - Theorem 2: anisotropic 1D-Poincaré + 2D-Ladyzhenskaya thin-cylinder bound $\mathrm{Rm}_\omega \ge 3\sqrt{\pi/2}\,\Gamma^{-1} > 3.759942411946\,\Gamma^{-1}$ for all $\Gamma > 0$ (crossover $\Gamma_\times \approx 0.487710$).
+  - Theorem 3: rigorous two-scale ABC(1,1,1) homogenized $\alpha^2$-dynamo proof giving $\mathrm{Rm}_{\omega,\min}(\Gamma) \le c_2 \Gamma^{-1/2}$ uniformly for all $\Gamma \ge 2$ (hence $\lim_{\Gamma\to\infty}\mathrm{Rm}_{\omega,\min}(\Gamma) = 0$), verified symbolically via complex Beltrami Fourier symbols and exact rational test field $\mathbf{B}_0$ ($M = 21$, $\gamma_* = 207480/3197$).
+- Follow-up numerical benchmarks:
+  - Interface-aligned convergence at $\Gamma = 2.0$ (smooth $\eta_{\mathrm{ext}} \to 2560$ convergence and $6.1\%$ outer-box shift from $1.5$ to $2.5$).
+  - Localized Task 6 flow in $\Gamma = 2..10$: constant $\mathrm{Rm}_\omega \sqrt{\Gamma} \approx 129.51$, dropping to $\mathrm{Rm}_\omega \approx 40.9533$ at $\Gamma = 10$ ($36.5\%$ below spherical optimum $64.45$).
+- Archived raw JSONs (`results_0.json`–`results_15.json`, `smoke.json`, `smoke.log`) and `solve.cpp` (excluded the batch submission script due to private environment paths/metadata); built deterministic `verify.py` and `verify.sh` with non-tautological tamper tests and dynamic-regex privacy/hygiene checks.
+- Post-audit polish: corrected Luo et al. (2020) DOI/article ID to `20190675` (`476(2233)`), fixed Theorem 3 pigeonhole distance to `gamma_*/(4 N_0(21))`, refined forensic `m=2`/convergence/`Gamma=8` stats, fixed Lemma 3 Jordan `J_r` formula, bumped `verify.py` bisection to 22–24 iterations for 4-decimal alignment across all documents, updated `key=lambda x: x.lower()`, tightened Theorem 3 domain/resolvent wording (`D_Gamma^{r+1/2}`, `O(M^2 C_chi / K)`, compact resolvent + holomorphic type-(A) continuity), and removed the batch filename reference here.

@@ -1,0 +1,35 @@
+{
+  "problem_id": "PC-001301",
+  "aspect_ratio_h_over_a": 2,
+  "seed": 1301,
+  "smoke_test": true,
+  "elapsed_seconds": 0.340558167,
+  "solver": {
+    "method": "Axisymmetric spectral streamfunction/swirl + staggered cylindrical Yee RKC2 + insulating buffer",
+    "normalization": "Rm_omega = a^2 W / eta (a=1, W=volume RMS vorticity=1)",
+    "nr": 12,
+    "nz": 12,
+    "r_ext": 1.6,
+    "z_ext": 1.6,
+    "eta_ext": 15,
+    "basis_psi": [3, 4],
+    "basis_phi": [3, 4],
+    "pop_size": 8,
+    "generations": 2,
+    "polish_steps": 0
+  },
+  "results": [
+    {
+      "family": "unrestricted",
+      "m": 1,
+      "rm_omega_c": 564.7012372,
+      "rm_u_c": 67.99453252,
+      "growth_rate_at_crit": -9.462459194,
+      "oscillation_freq_at_crit": 8.014025699,
+      "rel_div_b_error": 2.535622109e-12,
+      "flow_coeffs": [-0.01543990633, 0.02238004768, -0.0006011321087, 0.03380444858, -0.08357489112, -0.04379230093, 0.1199372891, 0.08596820743, 0.1022709102, -0.1178312747, 0.02973904807, -0.2034059242, 0.03108611778, -0.1145151252, -0.1641943579, -0.060560036, 0.01633019166, 0.04877682736, -0.03847406756, -0.003497280575, -0.1027806723, 0.06113003731, -0.006683339121, 0.04805478085]
+    }
+  ],
+  "convergence": [
+  ]
+}

@@ -1,0 +1,2 @@
+[smoke] PC-001301 Gamma=2 nr=12 nz=12
+[smoke] Done in 0.340558s; Rm_omega=564.701 div_err=2.53562e-12 out=smoke.json

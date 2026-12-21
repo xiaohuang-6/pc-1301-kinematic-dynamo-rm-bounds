@@ -1,0 +1,85 @@
+{
+  "problem_id": "PC-001301",
+  "short_id": "PC-1301",
+  "title": "Rigorous Enstrophy Lower Bounds, Exact Asymptotic Scaling in Finite Cylinders, and Forensic Audit of the Wave-5 HPC Campaign",
+  "field": "plasma",
+  "sub": "reconnection-and-mhd",
+  "result_type": "partial_result",
+  "honest_scope": "Does not determine exact Rm_{omega,min}(Gamma) at fixed finite Gamma or unrestricted laboratory-family optima; establishes sharper universal and cylindrical lower bounds, exact Theta(Gamma^{-1/2}) tall-cylinder scaling with vanishing infimum, complete forensic audit of all 16 completed HPC shards, and sparse-eigenvalue follow-up benchmarks.",
+  "overlap_check": {
+    "commons_contributions_json": {
+      "problems": 354,
+      "solutions": 1575,
+      "revisions": 4,
+      "reviews": 1,
+      "activity": 14,
+      "pc_1301_hits": 0
+    },
+    "github_live": {
+      "repo": "OpenRSI-Foundation/physics-commons",
+      "total_issues_and_prs": 4678,
+      "issues": 4676,
+      "prs": 2,
+      "open": 2409,
+      "closed": 2269,
+      "pc_1301_hits": 0
+    }
+  },
+  "primary_sources_verified": [
+    "arXiv:1209.1559 (Willis 2012, PRL 109, 251101)",
+    "doi:10.1017/jfm.2017.924 / hal-04466160 (Chen et al. 2018, JFM 839, 1-32)",
+    "doi:10.1098/rspa.2019.0308 (Holdenried-Chernoff, Chen & Jackson 2019, Proc. R. Soc. A 475)",
+    "PMC7016542 / doi:10.1098/rspa.2019.0675 (Luo, Chen, Li & Jackson 2020, Proc. R. Soc. A 476(2233), 20190675)"
+  ],
+  "proved_bounds": {
+    "sphere_lower_bound_exact": "3^(7/4) * pi / 4",
+    "sphere_lower_bound_certified_floor": 5.370961967951,
+    "improvement_over_luo2020_factor": "sqrt(3)",
+    "infinite_cylinder_mu1_enclosure": [5.6055039, 5.605504],
+    "j01_enclosure": [2.4048255576957727, 2.4048255576957728],
+    "cylinder_tall_lower_bound_coeff_floor": 5.383939535039,
+    "cylinder_thin_lower_bound_exact": "3 * sqrt(pi / 2) / Gamma",
+    "cylinder_thin_lower_bound_coeff_floor": 3.759942411946,
+    "crossover_gamma_approx": 0.487710424851938,
+    "tall_cylinder_upper_bound": "Rm_{omega,min}(Gamma) <= c_2 * Gamma^{-1/2} for all Gamma >= 2 (vanishing infimum as Gamma -> infinity)",
+    "homogenization_test_field_M": 21,
+    "homogenization_gamma_star_exact": "207480/3197",
+    "homogenization_N0_upper_bound": 8409663
+  },
+  "forensic_audit": {
+    "shards_audited": 16,
+    "flow_vectors_norm_checked": 128,
+    "max_abs_W_minus_1": 3.585e-10,
+    "m2_results_corrupted_by_rkc2_blowup": 64,
+    "convergence_tables_corrupted_by_m2_selection": 16,
+    "max_rkc2_eff_gr_rel_error_all_16_shards": 9.483e-07,
+    "m1_conducting_box_TE1_exact": -2.603271,
+    "m1_conducting_box_TE1_yee": -2.602892,
+    "gamma_0p50_exact_sparse_24x24": {
+      "unrestricted": 689.656,
+      "vks": 929.6907,
+      "helical": 553.717,
+      "dudley_james": ">1200"
+    },
+    "m2_unrestricted_growth_rate_range": [1297.9041, 22005.8753],
+    "m2_all64_max_growth_rate": 22134.9067,
+    "convergence_max_growth_rate": 76974.2402,
+    "gamma_8p00_m1_exact_rm": 74.2895,
+    "gamma_8p00_m1_diff_pct": 0.0322,
+    "gamma_8p00_m1_gr_diff": 0.0043157
+  },
+  "followup_benchmarks": {
+    "task6_gamma2_aligned_box1p5_eta160": 94.7287,
+    "task6_gamma2_aligned_box1p5_eta2560": 94.9247,
+    "task6_gamma2_aligned_box2p0_n16_eta160": 90.3817,
+    "task6_gamma2_aligned_box2p0_n20_eta640": 90.7195,
+    "task6_gamma2_aligned_box2p5_n16_eta160": 88.9947,
+    "localized_task6_gamma10_rm_omega": 40.9532,
+    "localized_task6_gamma10_rm_sqrt_gamma": 129.5055
+  },
+  "verification": {
+    "script": "verify.sh",
+    "output": "check_output.txt",
+    "deterministic": true
+  }
+}
