@@ -1,11 +1,11 @@
 {
   "problem_id": "PC-001301",
   "short_id": "PC-1301",
-  "title": "Rigorous Enstrophy Lower Bounds, Exact Asymptotic Scaling in Finite Cylinders, and Forensic Audit of the Wave-5 HPC Campaign",
+  "title": "Rigorous Enstrophy Lower Bounds, Forensic Audit of the Wave-5 HPC Campaign, Benchmarks, and Conjectured Tall-Cylinder Scaling (Theorem 3 Withdrawn)",
   "field": "plasma",
   "sub": "reconnection-and-mhd",
   "result_type": "partial_result",
-  "honest_scope": "Does not determine exact Rm_{omega,min}(Gamma) at fixed finite Gamma or unrestricted laboratory-family optima; establishes sharper universal and cylindrical lower bounds, exact Theta(Gamma^{-1/2}) tall-cylinder scaling with vanishing infimum, complete forensic audit of all 16 completed HPC shards, and sparse-eigenvalue follow-up benchmarks.",
+  "honest_scope": "Does not determine exact Rm_{omega,min}(Gamma) at fixed finite Gamma or unrestricted laboratory-family optima; establishes sharper universal, spherical, and cylindrical lower bounds, complete forensic audit of all 16 completed HPC shards, and sparse-eigenvalue follow-up benchmarks. Theorem 3 (uniform O(Gamma^{-1/2}) tall-cylinder upper bound and vanishing infimum) is withdrawn in Revision 1 due to non-self-adjointness of L_{0,Gamma} = -D_Gamma - M^2 curl(chi^2 .) and reframed as Conjecture 1 (numerical result / conjecture).",
   "overlap_check": {
     "commons_contributions_json": {
       "problems": 354,
@@ -40,11 +40,28 @@
     "cylinder_tall_lower_bound_coeff_floor": 5.383939535039,
     "cylinder_thin_lower_bound_exact": "3 * sqrt(pi / 2) / Gamma",
     "cylinder_thin_lower_bound_coeff_floor": 3.759942411946,
-    "crossover_gamma_approx": 0.487710424851938,
-    "tall_cylinder_upper_bound": "Rm_{omega,min}(Gamma) <= c_2 * Gamma^{-1/2} for all Gamma >= 2 (vanishing infimum as Gamma -> infinity)",
-    "homogenization_test_field_M": 21,
-    "homogenization_gamma_star_exact": "207480/3197",
-    "homogenization_N0_upper_bound": 8409663
+    "crossover_gamma_approx": 0.487710424851938
+  },
+  "withdrawn_claims": {
+    "theorem_3_status": "withdrawn",
+    "revision": "revision-1",
+    "review_comment": "issuecomment-7965013940",
+    "reason": "L_{0,Gamma} = -D_Gamma - M^2 curl(chi^2 .) is not self-adjoint whenever grad(chi^2) != 0; its skew-adjoint part is -(M^2/2) P_Gamma(grad(chi^2) x .), with exact operator norm (M^2/2) ||grad(chi^2)||_infty >= 2 M^2 (>= 882 at M = 21).",
+    "invalidated_steps": [
+      "deducing spectrum in [gamma_*, M^4/4] from Rayleigh quotient gamma_* and Young's inequality",
+      "min-max counting (N_0(21) <= 8409663) and real-interval pigeonhole contour on [gamma_*/2, gamma_*] applied to L_{0,Gamma}",
+      "asserting the Riesz projection Pi_{0,Gamma} is a nonzero orthogonal projection with norm 1",
+      "using the self-adjoint resolvent bound ||(lambda - L_{0,Gamma})^{-1}||_{L^2->L^2} <= delta^{-1}"
+    ],
+    "retained_algebraic_components_insufficient_alone": {
+      "homogenization_test_field_M": 21,
+      "symmetric_part_gamma_star_exact": "207480/3197",
+      "symmetric_part_N0_upper_bound": 8409663,
+      "note": "gamma_* and N_0(21) apply to the self-adjoint symmetric part L_{0,Gamma,sym}, not to L_{0,Gamma}; the ABC(1,1,1) cell-average and two-term corrector symbol identities remain algebraically valid."
+    }
+  },
+  "conjectures": {
+    "conjecture_1_tall_cylinder_scaling": "Rm_{omega,min}(Gamma) <= c_2 * Gamma^{-1/2} for all Gamma >= 2 (yielding Theta(Gamma^{-1/2}) and lim_{Gamma->infty} Rm_{omega,min}(Gamma) = 0 with Corollary 1b); supported numerically over Gamma in [2, 10] by Section 6 sparse-eigenvalue benchmarks (finite conducting outer box, eta_ext = 160), not proved."
   },
   "forensic_audit": {
     "shards_audited": 16,

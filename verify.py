@@ -180,6 +180,133 @@ def verify_proof_bounds(proof_text, sphere_lb, cyl_inf_lb, cyl_thin_lb, mu_lb):
     return m_sph.group(1), m_inf.group(1), m_thin.group(1), m_mu.group(1), m_mu.group(2)
 
 
+def verify_theorem3_withdrawn(proof_text):
+    """Ensure proof.md formally withdraws Theorem 3 and diagnoses L_{0,Gamma} non-self-adjointness."""
+    required = [
+        "formally withdrawn as a proved theorem",
+        "Conjecture 1",
+        r"-\frac{M^2}{2} P_\Gamma\big(\nabla(\chi^2) \times \cdot\big)",
+        r"\|\mathcal{L}_{0,\Gamma,\mathrm{skew}}\|_{L^2\to L^2} = \frac{M^2}{2}\|\nabla(\chi^2)\|_\infty \ge 2 M^2",
+        r"\langle \mathbf{B}_0, \mathcal{L}_{0,\Gamma,\mathrm{sym}}\mathbf{B}_0\rangle",
+        "issuecomment-7965013940",
+    ]
+    for phrase in required:
+        if phrase not in proof_text:
+            raise AssertionError(f"missing Revision 1 withdrawal/diagnosis text: {phrase}")
+    forbidden = [
+        "Exact Asymptotic Scaling in Finite Cylinders",
+        "**Theorem 3.**",
+        r"homogenized self-adjoint $\alpha^2$-operator",
+    ]
+    for phrase in forbidden:
+        if phrase in proof_text:
+            raise AssertionError(f"withdrawn Theorem 3 claim still present: {phrase}")
+
+
+def check_l0_non_self_adjoint(cutoff_mode="smooth", M=21.0, N=24):
+    """Numerically verify L_{0,Gamma} is non-self-adjoint on the transition shell 1/4 < r < 1/2."""
+    z0 = 0.375
+    rho = 0.04
+    k_n = 3.0 * math.pi / rho
+
+    def bump1d(u):
+        t = 1.0 - (u / rho) ** 2
+        out = np.zeros_like(u)
+        mask = t > 0.0
+        out[mask] = t[mask] ** 4
+        return out
+
+    def dbump1d(u):
+        t = 1.0 - (u / rho) ** 2
+        out = np.zeros_like(u)
+        mask = t > 0.0
+        out[mask] = 4.0 * (t[mask] ** 3) * (-2.0 * u[mask] / (rho * rho))
+        return out
+
+    def chi2_and_grad(x, y, z):
+        r = np.sqrt(x * x + y * y + z * z)
+        if cutoff_mode == "flat":
+            return np.ones_like(r), np.zeros_like(r), np.zeros_like(r), np.zeros_like(r)
+        t = 2.0 - 4.0 * r
+        c2 = np.zeros_like(r)
+        dc2_dr = np.zeros_like(r)
+        c2[t >= 1.0] = 1.0
+        mask = (t > 0.0) & (t < 1.0)
+        tm = t[mask]
+        a = np.exp(-1.0 / tm)
+        b = np.exp(-1.0 / (1.0 - tm))
+        d = a + b
+        s = a / d
+        ds = (a * b / (d * d)) * (1.0 / (tm * tm) + 1.0 / ((1.0 - tm) * (1.0 - tm)))
+        c2[mask] = s * s
+        dc2_dr[mask] = -8.0 * s * ds
+        fac = np.zeros_like(r)
+        fac[mask] = dc2_dr[mask] / r[mask]
+        return c2, fac * x, fac * y, fac * z
+
+    def eval_B(x, y, z):
+        px, py, pz = bump1d(x), bump1d(y), bump1d(z - z0)
+        dpx, dpy, dpz = dbump1d(x), dbump1d(y), dbump1d(z - z0)
+        phi = px * py * pz
+        gpx, gpy, gpz = dpx * py * pz, px * dpy * pz, px * py * dpz
+        q0, q1, q2 = gpx / k_n, gpy / k_n, gpz / k_n + 1j * phi
+        inv_s2 = 1.0 / math.sqrt(2.0)
+        wx, wy = inv_s2, 1j * inv_s2
+        ph = np.exp(1j * k_n * z)
+        return (-q2 * wy) * ph, (q2 * wx) * ph, (q0 * wy - q1 * wx) * ph
+
+    def eval_c2B(x, y, z):
+        c2, _, _, _ = chi2_and_grad(x, y, z)
+        bx, by, bz = eval_B(x, y, z)
+        return c2 * bx, c2 * by, c2 * bz
+
+    def fd_curl(X, Y, Z, fn, h=1e-6):
+        xp, xm = fn(X + h, Y, Z), fn(X - h, Y, Z)
+        yp, ym = fn(X, Y + h, Z), fn(X, Y - h, Z)
+        zp, zm = fn(X, Y, Z + h), fn(X, Y, Z - h)
+        return (
+            ((yp[2] - ym[2]) - (zp[1] - zm[1])) / (2.0 * h),
+            ((zp[0] - zm[0]) - (xp[2] - xm[2])) / (2.0 * h),
+            ((xp[1] - xm[1]) - (yp[0] - ym[0])) / (2.0 * h),
+        )
+
+    du = 2.0 * rho / N
+    us = -rho + (np.arange(N) + 0.5) * du
+    X, Y, Z = np.meshgrid(us, us, z0 + us, indexing="ij")
+    Bx, By, Bz = eval_B(X, Y, Z)
+    _, gx, gy, gz = chi2_and_grad(X, Y, Z)
+    Tx, Ty, Tz = (-M * M * comp for comp in fd_curl(X, Y, Z, eval_c2B))
+    dV = du ** 3
+    norm2 = float(np.sum(np.abs(Bx) ** 2 + np.abs(By) ** 2 + np.abs(Bz) ** 2) * dV)
+    im_direct = float((np.sum(np.conj(Bx) * Tx + np.conj(By) * Ty + np.conj(Bz) * Tz) * dV / norm2).imag)
+    cx_x = np.conj(By) * Bz - np.conj(Bz) * By
+    cx_y = np.conj(Bz) * Bx - np.conj(Bx) * Bz
+    cx_z = np.conj(Bx) * By - np.conj(By) * Bx
+    im_formula = float((-0.5 * M * M * np.sum(gx * (1j * cx_x) + gy * (1j * cx_y) + gz * (1j * cx_z)) * dV / norm2).real)
+    # Real-field asymmetry check: <B_r, (T - T^*) B_i> = M^2 int grad(chi^2) . (B_r x B_i) dV
+    Brx, Bry, Brz = Bx.real, By.real, Bz.real
+    Bix, Biy, Biz = Bx.imag, By.imag, Bz.imag
+    real_asym = float((M * M * np.sum(gx * (Bry * Biz - Brz * Biy) + gy * (Brz * Bix - Brx * Biz) + gz * (Brx * Biy - Bry * Bix)) * dV / norm2))
+    grad_max = float(np.max(np.sqrt(gx * gx + gy * gy + gz * gz)))
+    if not (abs(im_direct) > 2.0 * M * M and grad_max > 4.0):
+        raise AssertionError(f"L0 skew-adjoint bound failed: im_direct={im_direct}, grad_max={grad_max}")
+    if abs(im_direct - im_formula) > 1e-2 or abs(im_formula - real_asym) > 1e-9:
+        raise AssertionError(f"L0 skew-adjoint formula mismatch: direct={im_direct}, formula={im_formula}, real_asym={real_asym}")
+    # Also scan radial profile for max |grad(chi^2)|
+    ts = np.linspace(0.01, 0.99, 9801)
+    aa = np.exp(-1.0 / ts)
+    bb = np.exp(-1.0 / (1.0 - ts))
+    dd = aa + bb
+    ss = aa / dd
+    dss = (aa * bb / (dd * dd)) * (1.0 / (ts * ts) + 1.0 / ((1.0 - ts) * (1.0 - ts)))
+    rad_grad_max = float(np.max(8.0 * ss * dss))
+    # Verify B_0 region (r <= 1/4) has identically zero grad(chi^2)
+    _, gx0, gy0, gz0 = chi2_and_grad(np.array([0.0, 0.1, 0.24]), np.array([0.0, 0.0, 0.0]), np.array([0.0, 0.0, 0.0]))
+    if float(np.max(np.abs(gx0) + np.abs(gy0) + np.abs(gz0))) != 0.0:
+        raise AssertionError("grad(chi^2) unexpectedly nonzero inside B_{1/4}")
+    return im_direct, im_formula, rad_grad_max, 0.5 * M * M * rad_grad_max
+
+
 def verify_rkc2_blowup_match(shard, lam_max, tol=1e-5):
     Gam = shard["aspect_ratio_h_over_a"]
     r2 = [r for r in shard["results"] if r["family"] == "unrestricted" and r["m"] == 2][0]
@@ -339,7 +466,7 @@ def main():
         ])
         assert sp.simplify(avg + sp.Matrix([1 if i == j else 0 for i in range(3)])) == sp.zeros(3, 1)
 
-    # Check Theorem 3 two-term corrector cancellation on complex Beltrami wave w0 = (1, i, 0) e^{i e3 . y}
+    # Check withdrawn Theorem 3 two-term corrector cancellation on complex Beltrami wave w0 = (1, i, 0) e^{i e3 . y}
     ss, MM = sp.symbols("s M", positive=True)
     q1, q2, q3, p1, p2, p3 = sp.symbols("q1 q2 q3 p1 p2 p3", real=True)
     b0, b1, b2 = sp.symbols("b0 b1 b2", complex=True)
@@ -366,6 +493,31 @@ def main():
     res1 = [sp.expand(-(Dv.dot(Dv)) * (g0[i] + g1[i]) - A_B[i]) for i in range(3)]
     for pwr in range(-6, 0):
         assert cs(res1, pwr) == sp.zeros(3, 1)
+
+    # Check complex quadratic-form / skew-adjoint identity for L_{0,Gamma} = -D_Gamma - M^2 curl(chi^2 .)
+    ax1, ax2, ax3 = sp.symbols("x1 x2 x3", real=True)
+    a_chi = sp.Function("a")(ax1, ax2, ax3)
+    Brc = [sp.Function(f"br{i}")(ax1, ax2, ax3) for i in range(3)]
+    Bic = [sp.Function(f"bi{i}")(ax1, ax2, ax3) for i in range(3)]
+    Bc = sp.Matrix([Brc[i] + sp.I * Bic[i] for i in range(3)])
+    Bbar = sp.Matrix([Brc[i] - sp.I * Bic[i] for i in range(3)])
+    curl_x = lambda V: sp.Matrix([
+        sp.diff(V[2], ax2) - sp.diff(V[1], ax3),
+        sp.diff(V[0], ax3) - sp.diff(V[2], ax1),
+        sp.diff(V[1], ax1) - sp.diff(V[0], ax2),
+    ])
+    grad_a = sp.Matrix([sp.diff(a_chi, ax1), sp.diff(a_chi, ax2), sp.diff(a_chi, ax3)])
+    assert sp.simplify(curl_x(a_chi * Bc) - a_chi * curl_x(Bc) - grad_a.cross(Bc)) == sp.zeros(3, 1)
+    div_cross = sum(sp.diff((a_chi * Bc.cross(Bbar))[i], (ax1, ax2, ax3)[i]) for i in range(3))
+    assert sp.simplify(Bbar.dot(curl_x(a_chi * Bc)) - curl_x(Bbar).dot(a_chi * Bc) - div_cross) == 0
+    Brv = sp.Matrix(Brc)
+    Biv = sp.Matrix(Bic)
+    skew_integrand = sp.simplify(-(MM ** 2) / (2 * sp.I) * Bbar.dot(grad_a.cross(Bc)))
+    assert sp.simplify(skew_integrand - (-(MM ** 2) / 2 * grad_a.dot(sp.I * Bbar.cross(Bc)))) == 0
+    assert sp.simplify(skew_integrand - MM ** 2 * grad_a.dot(Brv.cross(Biv))) == 0
+    w_pol = sp.Matrix([1, sp.I, 0]) / sp.sqrt(2)
+    assert sp.simplify((sp.I * mv3).cross(w_pol) - w_pol) == sp.zeros(3, 1)
+    assert sp.simplify(-sp.Rational(1, 2) * mv3.dot(sp.I * w_pol.conjugate().cross(w_pol)) - sp.Rational(1, 2)) == 0
 
     # Verify exact rational B_0 integral via radial reduction (fast, exact!)
     # For A_0 = (y f, -x f, 0) with f(r) = (1/16 - r^2)^4, integrate in spherical coordinates using Legendre moments.
@@ -409,7 +561,10 @@ def main():
     rmax_n = int(math.floor(441.0 / math.pi))
     assert 3 * (rmax_n + 1) ** 3 == 8409663
     assert arb(140) * arb.pi() < arb(441) and arb(441) < arb(141) * arb.pi()
-    print(f"[3] Symbolic checks (Lemmas 1/3, ABC, g0+g1, exact B_0 gamma_*={gamma_star}): PASS")
+    print(f"[3] Symbolic checks (Lemmas 1/3, ABC, g0+g1, L0 skew id, sym-part gamma_*={gamma_star}): PASS")
+    im_dir, im_frm, rad_gmax, skew_norm = check_l0_non_self_adjoint()
+    verify_theorem3_withdrawn(proof_text)
+    print(f"[3b] L0 non-self-adjointness (M=21, C_c^inf chi): Im<B,TB>={im_dir:.2f} (formula={im_frm:.2f}), max|grad(chi^2)|={rad_gmax:.4f}, ||L0_skew||={skew_norm:.2f}>=882; T3 withdrawn PASS")
 
     # 4. Certified 50-digit flint/arb bounds + proof.md parse check
     j0_lo, j0_hi = arb("2.4048255576957727"), arb("2.4048255576957728")
@@ -570,6 +725,13 @@ def main():
     draft_pats = dynamic_draft_patterns()
     bad_buf = (b"clean line " + bytes.fromhex("786875616e6736") + b"\n")
     t_done.append(expect_fail("privacy_scan", lambda: scan_text_hygiene_and_privacy("buf", bad_buf, priv_pats, draft_pats)))
+
+    # 7i. Reinstated Theorem 3 wording -> withdrawal verifier
+    bad_proof3 = proof_text.replace("formally withdrawn as a proved theorem", "proved unconditionally")
+    t_done.append(expect_fail("proof_t3_reinstated", lambda: verify_theorem3_withdrawn(bad_proof3)))
+
+    # 7j. Flat cutoff (grad(chi^2) = 0) -> L0 non-self-adjointness witness
+    t_done.append(expect_fail("l0_flat_chi_skew", lambda: check_l0_non_self_adjoint(cutoff_mode="flat")))
     print(f"[7] Tamper tests: {len(t_done)}/{len(t_done)} caught ({', '.join(t_done)}) PASS")
 
     # 8. Privacy and hygiene scan across ALL package files (excluding check_output.txt being written now)
