@@ -9,5 +9,5 @@ PC-001301 deterministic verification
 [5c] m=1 audit: tid 1..15 max diff=0.0588%; tid 0 exact={'unrestricted': '689.6560', 'vks': '929.6907', 'dudley_james': '>1200', 'helical': '553.7170'} PASS
 [6] Follow-up aligned box(1.5->2.0): 94.7287->90.3817; loc Gam=10 Rm=40.9532 (Rm*sqrt(G)=129.5055) PASS
 [7] Tamper tests: 10/10 caught (sha256_byte, flow_W_rms, mu1_overclaim, proof_sphere_roundup, proof_cyl_roundup, rkc2_bad_lam, m1_bad_rm, privacy_scan, proof_t3_reinstated, l0_flat_chi_skew) PASS
-[8] Privacy & hygiene scan: 27/27 files clean (0 CRLF, 0 trailing ws, 0 draft, 0 private) PASS
+[8] Privacy & hygiene scan: 28/28 files clean (0 CRLF, 0 trailing ws, 0 draft, 0 private) PASS
 ALL CHECKS PASSED
