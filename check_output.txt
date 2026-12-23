@@ -1,13 +1,13 @@
 PC-001301 deterministic verification
 [1] Archive SHA-256 checks: 19/19 PASS
 [2] FlowBasis FD + enstrophy check: 128 vectors, max |W-1|=3.585e-10, div_u=1.34e-11 PASS
-[3] Symbolic checks (Lemmas 1/3, ABC, g0+g1, L0 skew id, sym-part gamma_*=207480/3197): PASS
-[3b] L0 non-self-adjointness (M=21, C_c^inf chi): Im<B,TB>=-1658.63 (formula=-1658.63), max|grad(chi^2)|=11.0682, ||L0_skew||=2440.54>=882; T3 withdrawn PASS
+[3] Symbolic checks (Lemmas 1/3 incl. kappa=0, ABC, g0+g1, L0 skew id, sym-part gamma_*=207480/3197): PASS
+[3b] L0 non-self-adjointness (M=21, C_c^inf chi): Im<B,TB>=-1658.63 (formula=-1658.63), max|grad(chi^2)|=11.0682, ||L0_skew||=2440.54>=882; T3 withdrawn; rev-2 clean PASS
 [4] Certified arb bounds (89 boxes): mu1 in [5.60550390, 5.6055040], sphere>5.370961967951, cyl_inf>5.383939535039, cyl_thin>3.759942411946 PASS
 [5a] Yee div(curl E)=7.11e-15; conducting-box TE1 exact=-2.603271, Yee=-2.602892 PASS
 [5b] All 16 m=2 RKC2 blowups reproduced: max rel err=9.483e-07 (all exact g(15)<-10) PASS
 [5c] m=1 audit: tid 1..15 max diff=0.0588%; tid 0 exact={'unrestricted': '689.6560', 'vks': '929.6907', 'dudley_james': '>1200', 'helical': '553.7170'} PASS
 [6] Follow-up aligned box(1.5->2.0): 94.7287->90.3817; loc Gam=10 Rm=40.9532 (Rm*sqrt(G)=129.5055) PASS
-[7] Tamper tests: 10/10 caught (sha256_byte, flow_W_rms, mu1_overclaim, proof_sphere_roundup, proof_cyl_roundup, rkc2_bad_lam, m1_bad_rm, privacy_scan, proof_t3_reinstated, l0_flat_chi_skew) PASS
-[8] Privacy & hygiene scan: 28/28 files clean (0 CRLF, 0 trailing ws, 0 draft, 0 private) PASS
+[7] Tamper tests: 13/13 caught (sha256_byte, flow_W_rms, mu1_overclaim, proof_sphere_roundup, proof_cyl_roundup, rkc2_bad_lam, m1_bad_rm, privacy_scan, proof_t3_reinstated, l0_flat_chi_skew, lemma3_incomplete_c0, lemma3_bad_bc_w_sign, proof_proctor_1977) PASS
+[8] Privacy & hygiene scan: 29/29 files clean (0 CRLF, 0 trailing ws, 0 draft, 0 private) PASS
 ALL CHECKS PASSED

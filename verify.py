@@ -203,6 +203,144 @@ def verify_theorem3_withdrawn(proof_text):
             raise AssertionError(f"withdrawn Theorem 3 claim still present: {phrase}")
 
 
+def verify_lemma3_kappa0_symbolic(bc_w_sign=1, c_override=None):
+    """Verify complete regular kappa=0 ansatz for Lemma 3 (m>=1 and m=0, k>0)."""
+    rr, kk, ww, aa, bb, cc, dd, pp, gt = sp.symbols("r k w a b c d p gt")
+    eps = sp.symbols("eps", positive=True)
+    m_gen = sp.symbols("m", integer=True, positive=True)
+
+    for mm in (m_gen, sp.Integer(1), sp.Integer(2), sp.Integer(3)):
+        psiT = aa * rr ** mm + cc * rr ** (mm + 2) / (4 * (mm + 1))
+        psiP = bb * rr ** mm + dd * rr ** (mm + 2) / (4 * (mm + 1))
+
+        def curl_cyl(V):
+            return (
+                sp.I * mm / rr * V[2] - sp.I * kk * V[1],
+                sp.I * kk * V[0] - sp.diff(V[2], rr),
+                sp.diff(rr * V[1], rr) / rr - sp.I * mm / rr * V[0],
+            )
+
+        def laph(f):
+            return sp.diff(rr * sp.diff(f, rr), rr) / rr - mm ** 2 / rr ** 2 * f
+
+        B = (
+            sp.I * mm / rr * psiT + sp.I * kk * sp.diff(psiP, rr),
+            -sp.diff(psiT, rr) - mm * kk / rr * psiP,
+            -laph(psiP),
+        )
+        J = curl_cyl(B)
+        CC = curl_cyl(J)
+        divB = sp.simplify(sp.diff(rr * B[0], rr) / rr + sp.I * mm / rr * B[1] + sp.I * kk * B[2])
+        if divB != 0:
+            raise AssertionError(f"m={mm}: nonzero div(B) = {divB}")
+        if sp.simplify(B[2] + dd * rr ** mm) != 0 or sp.simplify(J[2] + cc * rr ** mm) != 0:
+            raise AssertionError(f"m={mm}: unexpected B_z={B[2]}, J_z={J[2]}")
+        if sp.simplify(laph(B[2])) != 0 or sp.simplify(laph(J[2])) != 0:
+            raise AssertionError(f"m={mm}: B_z or J_z not harmonic under Delta_h")
+
+        # Residual vanishes identically iff c = -d*k (smooth interior eigenmode)
+        res = [sp.simplify(CC[i] - kk ** 2 * B[i]) for i in range(3)]
+        expected_res = [sp.I * mm * rr ** (mm - 1) * (-cc - dd * kk), mm * rr ** (mm - 1) * (cc + dd * kk), sp.Integer(0)]
+        if [sp.simplify(res[i] - expected_res[i]) for i in range(3)] != [0, 0, 0]:
+            raise AssertionError(f"m={mm}: unexpected residual {res}")
+
+        c_val = -dd * kk if c_override is None else c_override
+        res_sub = [sp.simplify(expr.subs(cc, c_val)) for expr in res]
+        if res_sub != [0, 0, 0]:
+            raise AssertionError(f"m={mm}: kappa=0 residual nonzero for c={c_val}: {res_sub}")
+
+        # Homogeneous part (a*r^m, b*r^m) = grad_h(i*(a + k*b)*r^m), depending only on p = a + k*b
+        Phi_h = sp.I * (aa + kk * bb) * rr ** mm
+        B_h = [sp.simplify(comp.subs({cc: 0, dd: 0})) for comp in B]
+        grad_Phi_h = [sp.diff(Phi_h, rr), sp.I * mm / rr * Phi_h, sp.Integer(0)]
+        if [sp.simplify(B_h[i] - grad_Phi_h[i]) for i in range(3)] != [0, 0, 0]:
+            raise AssertionError(f"m={mm}: homogeneous part does not collapse to p = a + k*b")
+
+        B_mode = [sp.simplify(comp.subs({cc: c_val, aa: pp - kk * bb})) for comp in B]
+        if sp.simplify(J[2].subs(cc, c_val) - dd * kk * rr ** mm) != 0:
+            raise AssertionError(f"m={mm}: unexpected J_z with c={c_val}")
+
+        # Exterior potential field -grad(gamma K_m(kr) e^{i m phi + i k z}) at r = 1
+        # with gt = i*gamma*K_m(k) and -k K_m'(k)/K_m(k) = m + bc_w_sign*w
+        Bext1 = (-sp.I * (mm + bc_w_sign * ww) * gt, -mm * gt, -kk * gt)
+        eqs = [
+            sp.simplify((B_mode[0].subs(rr, 1) - Bext1[0]) / sp.I),
+            sp.simplify(B_mode[1].subs(rr, 1) - Bext1[1]),
+            sp.simplify(B_mode[2].subs(rr, 1) - Bext1[2]),
+        ]
+        M_bc, rhs_bc = sp.linear_eq_to_matrix(eqs, [pp, dd, gt])
+        if rhs_bc != sp.zeros(3, 1):
+            raise AssertionError(f"m={mm}: non-homogeneous BC system")
+        det_M = sp.factor(M_bc.det())
+        det_exp = (mm / (mm + 1)) * (kk ** 2 + (mm + 1) * (ww + 2 * mm))
+        if sp.simplify(det_M - det_exp) != 0:
+            raise AssertionError(f"m={mm}: det(M)={det_M} != {det_exp}")
+
+    # Confirm r^{-m} fails L^2((0,1), r dr) for m=1,2,3 (and |grad_h(r^{-m})| fails L^2)
+    for mv in (1, 2, 3):
+        l2_tail = sp.limit(sp.integrate(rr ** (1 - 2 * mv), (rr, eps, 1)), eps, 0, "+")
+        if l2_tail != sp.oo:
+            raise AssertionError(f"m={mv}: expected divergent L^2 tail, got {l2_tail}")
+
+    # m = 0, k > 0, kappa = 0 toroidal and poloidal exclusions
+    psiT0 = aa + cc * rr ** 2 / 4
+    psiP0 = bb + dd * rr ** 2 / 4
+
+    def curl0(V):
+        return (
+            -sp.I * kk * V[1],
+            sp.I * kk * V[0] - sp.diff(V[2], rr),
+            sp.diff(rr * V[1], rr) / rr,
+        )
+
+    B0T = (sp.Integer(0), -sp.diff(psiT0, rr), sp.Integer(0))
+    CC0T = curl0(curl0(B0T))
+    if [sp.simplify(CC0T[i] - kk ** 2 * B0T[i]) for i in range(3)] != [0, 0, 0]:
+        raise AssertionError("m=0 toroidal kappa=0 residual nonzero")
+    if sp.simplify(B0T[1].subs(rr, 1) + cc / 2) != 0:
+        raise AssertionError(f"m=0 toroidal B_phi(1)={B0T[1].subs(rr, 1)} != -c/2")
+    if [sp.simplify(comp.subs(cc, 0)) for comp in B0T] != [0, 0, 0]:
+        raise AssertionError("m=0 toroidal field does not vanish when c=0")
+
+    laph0_P = sp.diff(rr * sp.diff(psiP0, rr), rr) / rr
+    B0P = (sp.I * kk * sp.diff(psiP0, rr), sp.Integer(0), -laph0_P)
+    CC0P = curl0(curl0(B0P))
+    if [sp.simplify(CC0P[i] - kk ** 2 * B0P[i]) for i in range(3)] != [0, 0, 0]:
+        raise AssertionError("m=0 poloidal kappa=0 residual nonzero")
+    if sp.simplify(B0P[0] - sp.I * kk * dd * rr / 2) != 0 or sp.simplify(B0P[2] + dd) != 0:
+        raise AssertionError(f"m=0 poloidal components unexpected: {B0P}")
+    return True
+
+
+def verify_rev2_proof_and_readme(proof_text, readme_text=None):
+    """Ensure Revision 2 fixes in Lemma 3 Case 2 and Proctor (1979) attribution are present."""
+    required_proof = [
+        r"\psi_T = a r^m + \frac{c r^{m+2}}{4(m+1)}, \qquad \psi_P = b r^m + \frac{d r^{m+2}}{4(m+1)}",
+        r"p := a + kb",
+        r"\det(M) = \frac{m}{m+1}\big(k^2 + (m+1)(w + 2m)\big) > 0",
+        r"B_\phi(1) = -c/2 = 0",
+        "Proctor's (1979)",
+        "10.1080/03091927908244535",
+        "issuecomment-7971087206",
+    ]
+    for phrase in required_proof:
+        if phrase not in proof_text:
+            raise AssertionError(f"missing Revision 2 text in proof.md: {phrase}")
+    forbidden_proof = [
+        "Proctor's (1977)",
+        r"Testing the Jordan basis $\psi_T = a r^m$",
+    ]
+    for phrase in forbidden_proof:
+        if phrase in proof_text:
+            raise AssertionError(f"superseded Revision 2 text still present in proof.md: {phrase}")
+    if readme_text is not None:
+        for phrase in ("Proctor (1979)", "10.1080/03091927908244535"):
+            if phrase not in readme_text:
+                raise AssertionError(f"missing Revision 2 text in README.md: {phrase}")
+        if "Proctor (1977) ($\\sqrt{3/8}" in readme_text:
+            raise AssertionError("superseded Proctor (1977) sqrt(3/8) attribution still in README.md")
+
+
 def check_l0_non_self_adjoint(cutoff_mode="smooth", M=21.0, N=24):
     """Numerically verify L_{0,Gamma} is non-self-adjoint on the transition shell 1/4 < r < 1/2."""
     z0 = 0.375
@@ -392,6 +530,8 @@ def main():
     with open(os.path.join(HERE, "proof.md"), "rb") as f:
         proof_bytes = f.read()
     proof_text = proof_bytes.decode("utf-8")
+    with open(os.path.join(HERE, "README.md"), "rb") as f:
+        readme_text = f.read().decode("utf-8")
 
     # 2. FlowBasis derivatives + all 128 saved flow vectors
     c6 = shards[6]["results"][0]["flow_coeffs"]
@@ -424,31 +564,8 @@ def main():
     Q_iq = sp.expand(Q_m.subs({kap_s ** 2: -q_s ** 2, u_s: 2 * m_s + t_s}))
     assert sp.simplify(Q_iq - (k_s ** 2 * (2 * m_s * t_s + t_s ** 2) + m_s ** 2 * q_s ** 2 + m_s * q_s ** 2 * (m_s + t_s) + m_s * q_s ** 2 * w_s + q_s ** 2 * t_s * w_s)) == 0
 
-    # kappa = 0 Jordan exclusion for m = 1, 2, 3
-    rr, kk, aa, bb, dd = sp.symbols("r k a b d")
-    for mv in (1, 2, 3):
-        mm = sp.Integer(mv)
-        psiT = aa * rr ** mm
-        psiP = bb * rr ** mm + dd * rr ** (mm + 2) / (4 * (mm + 1))
-
-        def curl_cyl(V):
-            return (
-                sp.I * mm / rr * V[2] - sp.I * kk * V[1],
-                sp.I * kk * V[0] - sp.diff(V[2], rr),
-                sp.diff(rr * V[1], rr) / rr - sp.I * mm / rr * V[0],
-            )
-
-        laph_P = sp.diff(rr * sp.diff(psiP, rr), rr) / rr - mm ** 2 / rr ** 2 * psiP
-        B = (
-            sp.I * mm / rr * psiT + sp.I * kk * sp.diff(psiP, rr),
-            -sp.diff(psiT, rr) - mm * kk / rr * psiP,
-            -laph_P,
-        )
-        CC = curl_cyl(curl_cyl(B))
-        assert [sp.simplify(CC[i] - kk ** 2 * B[i]) for i in range(3)] == [-sp.I * mm * dd * kk * rr ** (mm - 1), mm * dd * kk * rr ** (mm - 1), 0]
-        Jr = sp.simplify(sp.I * mm / rr * B[2] - sp.I * kk * B[1])
-        Jr_exp = sp.I * mm * kk * (aa + kk * bb) * rr ** (mm - 1) - sp.I * mm * dd * rr ** (mm - 1) + sp.I * mm * dd * kk ** 2 / (4 * (mm + 1)) * rr ** (mm + 1)
-        assert sp.simplify(Jr - Jr_exp) == 0
+    # kappa = 0 complete regular ansatz exclusion for general m >= 1, m = 1..3, and m = 0 (k > 0)
+    verify_lemma3_kappa0_symbolic()
 
     # ABC(1,1,1) Beltrami + isotropic alpha = -I identities
     y1, y2, y3 = sp.symbols("y1 y2 y3", real=True)
@@ -561,10 +678,11 @@ def main():
     rmax_n = int(math.floor(441.0 / math.pi))
     assert 3 * (rmax_n + 1) ** 3 == 8409663
     assert arb(140) * arb.pi() < arb(441) and arb(441) < arb(141) * arb.pi()
-    print(f"[3] Symbolic checks (Lemmas 1/3, ABC, g0+g1, L0 skew id, sym-part gamma_*={gamma_star}): PASS")
+    print(f"[3] Symbolic checks (Lemmas 1/3 incl. kappa=0, ABC, g0+g1, L0 skew id, sym-part gamma_*={gamma_star}): PASS")
     im_dir, im_frm, rad_gmax, skew_norm = check_l0_non_self_adjoint()
     verify_theorem3_withdrawn(proof_text)
-    print(f"[3b] L0 non-self-adjointness (M=21, C_c^inf chi): Im<B,TB>={im_dir:.2f} (formula={im_frm:.2f}), max|grad(chi^2)|={rad_gmax:.4f}, ||L0_skew||={skew_norm:.2f}>=882; T3 withdrawn PASS")
+    verify_rev2_proof_and_readme(proof_text, readme_text)
+    print(f"[3b] L0 non-self-adjointness (M=21, C_c^inf chi): Im<B,TB>={im_dir:.2f} (formula={im_frm:.2f}), max|grad(chi^2)|={rad_gmax:.4f}, ||L0_skew||={skew_norm:.2f}>=882; T3 withdrawn; rev-2 clean PASS")
 
     # 4. Certified 50-digit flint/arb bounds + proof.md parse check
     j0_lo, j0_hi = arb("2.4048255576957727"), arb("2.4048255576957728")
@@ -732,6 +850,16 @@ def main():
 
     # 7j. Flat cutoff (grad(chi^2) = 0) -> L0 non-self-adjointness witness
     t_done.append(expect_fail("l0_flat_chi_skew", lambda: check_l0_non_self_adjoint(cutoff_mode="flat")))
+
+    # 7k. Incomplete kappa=0 ansatz (c = 0) -> Lemma 3 symbolic verifier
+    t_done.append(expect_fail("lemma3_incomplete_c0", lambda: verify_lemma3_kappa0_symbolic(c_override=0)))
+
+    # 7l. Wrong exterior Bessel derivative sign -> Lemma 3 determinant verifier
+    t_done.append(expect_fail("lemma3_bad_bc_w_sign", lambda: verify_lemma3_kappa0_symbolic(bc_w_sign=-1)))
+
+    # 7m. Reverted Proctor (1977) attribution -> Revision 2 text verifier
+    bad_proof4 = proof_text.replace("Proctor's (1979)", "Proctor's (1977)")
+    t_done.append(expect_fail("proof_proctor_1977", lambda: verify_rev2_proof_and_readme(bad_proof4, readme_text)))
     print(f"[7] Tamper tests: {len(t_done)}/{len(t_done)} caught ({', '.join(t_done)}) PASS")
 
     # 8. Privacy and hygiene scan across ALL package files (excluding check_output.txt being written now)
